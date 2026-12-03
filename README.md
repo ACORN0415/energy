@@ -27,3 +27,19 @@ energy is named based on the analogy with potential energy in physics. See
 the references in the manual for more details. 
 
 [![CRAN_Status_Badge](http://www.r-pkg.org/badges/version/energy)]https://cran.r-project.org/package=energy)
+
+<!-- fork-validation: start -->
+## Original vs. modified validation
+
+Same inputs in separate R processes on a Ryzen 5 5600 with R 4.1.2. Synthetic inputs use seed 20261203. Timings are medians of three elapsed calls after one warm-up, in milliseconds. CPU worker counts are shown in the column headings. Extremely short timings are sensitive to call overhead.
+
+Times include distance construction and permutations. Each call uses the same seed. The checks include the final R RNG state, replicate order and p-value. The optional standalone CUDA probe is outside this comparison.
+
+| Input | Original 1 | Modified 1 | Modified 8 | Result |
+| --- | ---: | ---: | ---: | --- |
+| USArrests, 50 rows and 99 permutations | 0.483 | 0.468 | 0.578 | Identical |
+| 320 rows, 127 permutations | 12.08 | 13.44 | 5.429 | Identical |
+| 1200 rows, 127 permutations | 384.60 | 368.55 | 164.73 | Identical |
+
+Results matched in all 3 cases. Equality checks cover return values, attributes and warning messages. Numeric comparisons allow a relative tolerance of 1e-12 when values are not identical.
+<!-- fork-validation: end -->
