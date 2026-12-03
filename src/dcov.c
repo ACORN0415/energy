@@ -40,12 +40,14 @@ void dCOVtest(double *x, double *y, int *nrow, int *nreps,
         V-statistic is n*dCov^2 where n*dCov^2 --> Q
         DCOV  : vector [dCov, dCor, dVar(x), dVar(y), mean(A), mean(B)]
      */
-    int    i, j, k, r, J, K, M;
+    int    i, j, k;
     int    n = nrow[0], R = nreps[0];
-    int*   perm;
     double **Dx, **Dy, **A, **B;
-    double dcov, V;
+    double V;
     double n2 = (double) n * n;
+    const int batch = R < 64 ? R : 64;
+    int *perm = R > 0 ? (int *) R_alloc(n, sizeof(int)) : NULL;
+    int *perms = R > 0 ? (int *) R_alloc((size_t) batch * n, sizeof(int)) : NULL;
     Dx = alloc_matrix(n, n);
     Dy = alloc_matrix(n, n);
   	vector2matrix(x, Dx, n, n, 1);
@@ -80,35 +82,44 @@ void dCOVtest(double *x, double *y, int *nrow, int *nreps,
         DCOV[1] = DCOV[0] / sqrt(V);
         else DCOV[1] = 0.0;
 
-	if (R > 0) {
-		/* compute the replicates */
-		if (DCOV[1] > 0.0) {
-			perm = R_Calloc(n, int);
-			M = 0;
-			for (i=0; i<n; i++) perm[i] = i;
-      GetRNGstate();
-      for (r=0; r<R; r++) {
-			   permute(perm, n);
-			   dcov = 0.0;
-			   for (k=0; k<n; k++) {
-				   K = perm[k];
-				   for (j=0; j<n; j++) {
-					   J = perm[j];
-					   dcov += A[k][j]*B[K][J];
-				   }
-			   }
-			   dcov /= n2;
-			   dcov = sqrt(dcov);
-			   reps[r] = dcov;
-			   if (dcov >= DCOV[0]) M++;
-			}
-			*pval = (double) (M+1) / (double) (R+1);
-      PutRNGstate();
-			R_Free(perm);
-		} else {
-		    *pval = 1.0;
-			}
-	}
+    if (R > 0 && DCOV[1] > 0.0) {
+        /* Generate permutations in the original RNG order on the R thread.
+           Each worker evaluates a complete replicate in the original sum order. */
+        int M = 0;
+        for (i = 0; i < n; ++i)
+            perm[i] = i;
+
+        GetRNGstate();
+        for (int first = 0; first < R;) {
+            const int remaining = R - first;
+            const int count = remaining < batch ? remaining : batch;
+            for (int r = 0; r < count; ++r) {
+                permute(perm, n);
+                for (i = 0; i < n; ++i)
+                    perms[(size_t) r * n + i] = perm[i];
+            }
+
+            #pragma omp parallel for schedule(static) if(count > 1)
+            for (int r = 0; r < count; ++r) {
+                const int *order = perms + (size_t) r * n;
+                double dcov = 0.0;
+                for (int row = 0; row < n; ++row)
+                    for (int col = 0; col < n; ++col)
+                        dcov += A[row][col] * B[order[row]][order[col]];
+                dcov /= n2;
+                reps[first + r] = sqrt(dcov);
+            }
+
+            for (int r = 0; r < count; ++r)
+                if (reps[first + r] >= DCOV[0])
+                    ++M;
+            first += count;
+        }
+        *pval = ((double) M + 1.0) / ((double) R + 1.0);
+        PutRNGstate();
+    } else if (R > 0) {
+        *pval = 1.0;
+    }
 
     free_matrix(A, n, n);
     free_matrix(B, n, n);
