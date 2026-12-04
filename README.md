@@ -16,6 +16,8 @@ R CMD INSTALL .
 
 energy package for R
 
+[한국어](README.ko.md)
+
 The energy package for R implements several methods in multivariate analysis
 and multivariate inference based on the energy distance, which characterizes
 equality of distributions. 
@@ -48,4 +50,4 @@ Results matched in all 3 cases. Equality checks cover return values, attributes 
 
 Distance construction uses CPU workers and the covariance paths reuse contiguous centered matrices. The tested covariance call fell from 211.6 ms to 78.5 ms. The permutation tests preserve replicate order and final R RNG state.
 
-[Project benchmarks](https://github.com/ACORN0415/r-package-performance#확장-검증)
+[Project benchmarks](https://github.com/ACORN0415/r-package-performance#expanded-validation)
