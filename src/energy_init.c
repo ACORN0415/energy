@@ -18,6 +18,7 @@ extern void ksampleEtest(void *, void *, void *, void *, void *, void *, void *,
 extern void permute_check(void *, void *);
 
 /* .Call calls */
+extern SEXP dCOVmatrix(SEXP, SEXP, SEXP);
 extern SEXP _energy_D_center(SEXP);
 extern SEXP _energy_dcovU_stats(SEXP, SEXP);
 extern SEXP _energy_partial_dcor(SEXP, SEXP, SEXP);
@@ -41,6 +42,7 @@ static const R_CMethodDef CEntries[] = {
 };
 
 static const R_CallMethodDef CallEntries[] = {
+  {"dCOVmatrix",             (DL_FUNC) &dCOVmatrix,            3},
   {"_energy_D_center",       (DL_FUNC) &_energy_D_center,      1},
   {"_energy_dcovU_stats",    (DL_FUNC) &_energy_dcovU_stats,   2},
   {"_energy_Istat",          (DL_FUNC) &_energy_Istat,         2},

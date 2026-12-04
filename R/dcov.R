@@ -22,22 +22,7 @@ function(x, y, index=1.0, R=NULL) {
     m <- nrow(Dy)
     if (n != m) stop("Sample sizes must agree")
 
-    stat <- dcorr <- reps <- 0
-    dcov <- rep(0, 4)
-    if (R > 0) reps <- rep(0, R)
-    pval <- 1
-    dims <- c(n, ncol(Dx), ncol(Dy), R)
-
-    # dcov = [dCov,dCor,dVar(x),dVar(y)]
-    a <- .C("dCOVtest",
-            x = as.double(t(Dx)),
-            y = as.double(t(Dy)),
-            nrow = as.integer(nrow(Dx)),
-            nreps = as.integer(R),
-            reps = as.double(reps),
-            DCOV = as.double(dcov),
-            pval = as.double(pval),
-            PACKAGE = "energy")
+    a <- .dcov.native(Dx, Dy, R)
     # test statistic is n times the square of dCov statistic
     stat <- n * a$DCOV[1]^2
     dcorr <- a$DCOV
@@ -122,16 +107,31 @@ function(x, y, index=1.0) {
   n <- nrow(Dx)
   m <- nrow(Dy)
   if (n != m) stop("Sample sizes must agree")
-  dims <- c(n, ncol(Dx), ncol(Dy))
-    idx <- 1:dims[1]
-    DCOV <- numeric(4)
-    a <- .C("dCOV",
-            x = as.double(t(Dx)),
-            y = as.double(t(Dy)),
-            nrow = as.integer(n),
-            DCOV = as.double(DCOV),
-            PACKAGE = "energy")
-    return(a$DCOV)
+  .dcov.native(Dx, Dy, 0, statistic.only = TRUE)$DCOV
+}
+
+# Plain R distance matrices can be read directly by the native routine.
+# Keep the transpose/coercion dispatch for classed matrices.
+.dcov.native <- function(Dx, Dy, R, statistic.only = FALSE) {
+    plain.square <- function(x) {
+        is.matrix(x) && !is.object(x) && nrow(x) == ncol(x) &&
+            typeof(x) %in% c("double", "integer", "logical")
+    }
+    if (plain.square(Dx) && plain.square(Dy) && R <= .Machine$integer.max) {
+        result <- .Call("dCOVmatrix", Dx, Dy, as.integer(R), PACKAGE = "energy")
+        if (!is.null(result)) return(result)
+    }
+    # Let .C issue its existing diagnostic for non-finite distances.
+    if (statistic.only) {
+        return(.C("dCOV", x = as.double(t(Dx)), y = as.double(t(Dy)),
+                   nrow = as.integer(nrow(Dx)), DCOV = numeric(4),
+                   PACKAGE = "energy"))
+    }
+
+    .C("dCOVtest", x = as.double(t(Dx)), y = as.double(t(Dy)),
+       nrow = as.integer(nrow(Dx)), nreps = as.integer(R),
+       reps = numeric(if (R > 0) R else 1), DCOV = numeric(4),
+       pval = 1, PACKAGE = "energy")
 }
 
 dcov <-

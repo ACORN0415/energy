@@ -43,3 +43,9 @@ Times include distance construction and permutations. Each call uses the same se
 
 Results matched in all 3 cases. Equality checks cover return values, attributes and warning messages. Numeric comparisons allow a relative tolerance of 1e-12 when values are not identical.
 <!-- fork-validation: end -->
+
+## Expanded optimization
+
+Distance construction uses CPU workers and the covariance paths reuse contiguous centered matrices. The tested covariance call fell from 211.6 ms to 78.5 ms. The permutation tests preserve replicate order and final R RNG state.
+
+[Project benchmarks](https://github.com/ACORN0415/r-package-performance#확장-검증)

@@ -1,3 +1,4 @@
+#include <cmath>
 #include <Rcpp.h>
 using namespace Rcpp;
 
@@ -10,22 +11,26 @@ using namespace Rcpp;
 
 // [[Rcpp::export]]
 NumericMatrix calc_dist(NumericMatrix x) {
-  int n = x.nrow(), d = x.ncol(), i, j, k;
-  double dsum, dk;
+  const int n = x.nrow(), d = x.ncol();
   NumericMatrix Dx(n, n);
-  for (i = 0; i < n; i++) {
-    for (j = i; j < n; j++) {
-      if (i == j) {
-        Dx(i, i) = 0.0;
-      } else {
-        dsum = 0.0;
-        for (k = 0; k < d; k++) {
-          dk = x(i,k) - x(j,k);
-          dsum += dk * dk;
-        }
-        Dx(i, j) = sqrt(dsum);
-        Dx(j, i) = Dx(i, j);
+  const double *input = x.begin();
+  double *output = Dx.begin();
+
+  // Each worker writes two cells for each pair, preserving feature order.
+  #pragma omp parallel for schedule(guided) if(n >= 256)
+  for (int i = 0; i < n; ++i) {
+    const size_t offset_i = static_cast<size_t>(i) * n;
+    output[offset_i + i] = 0.0;
+    for (int j = i + 1; j < n; ++j) {
+      double total = 0.0;
+      for (int k = 0; k < d; ++k) {
+        const size_t offset = static_cast<size_t>(k) * n;
+        const double difference = input[offset + i] - input[offset + j];
+        total += difference * difference;
       }
+      const double distance = std::sqrt(total);
+      output[offset_i + j] = distance;
+      output[static_cast<size_t>(j) * n + i] = distance;
     }
   }
   return Dx;
